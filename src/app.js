@@ -9,7 +9,14 @@ const canvas = $('#map'), ctx = canvas.getContext('2d');
 const proj = d3.geoNaturalEarth1();
 const path = d3.geoPath(proj, ctx);
 const grat = d3.geoGraticule10();
-const land = topojson.feature(LAND_TOPO, LAND_TOPO.objects.land);
+const countries = topojson.feature(LAND_TOPO, LAND_TOPO.objects.countries).features;
+const borders = topojson.mesh(LAND_TOPO, LAND_TOPO.objects.countries, (a, b) => a !== b);
+const PASTELS = ['#ffd27a', '#b8f0a0', '#9de4ff', '#ffb3c7', '#d0b8ff', '#ffe98a', '#a8f0d8', '#ffc59a'];
+const countryFill = (() => {
+  const nb = topojson.neighbors(LAND_TOPO.objects.countries.geometries), col = [];
+  nb.forEach((ns, i) => { const used = new Set(ns.map(n => col[n])); let c = (i * 3) % PASTELS.length; while (used.has(c)) c = (c + 1) % PASTELS.length; col[i] = c; });
+  return col.map(c => PASTELS[c]);
+})();
 let W = 0, H = 0, dpr = 1, baseScale = 1, baseT = [0, 0];
 const view = { k: 1, x: 0, y: 0 };
 let cityPx = [];
@@ -40,11 +47,12 @@ function draw(t) {
   ctx.clearRect(0, 0, W, H);
   applyView();
   ctx.beginPath(); path({ type: 'Sphere' });
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0e2236'); g.addColorStop(1, '#0a1727');
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7fd3ff'); g.addColorStop(1, '#4fb8f0');
   ctx.fillStyle = g; ctx.fill();
-  ctx.beginPath(); path(grat); ctx.strokeStyle = 'rgba(120,160,200,.08)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.beginPath(); path(land); ctx.fillStyle = '#23402f'; ctx.fill();
-  ctx.strokeStyle = '#3b6a4d'; ctx.lineWidth = 0.7; ctx.stroke();
+  ctx.beginPath(); path(grat); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 1; ctx.stroke();
+  countries.forEach((f, i) => { ctx.beginPath(); path(f); ctx.fillStyle = f.id === '010' ? '#ffffff' : countryFill[i]; ctx.fill(); });
+  ctx.beginPath(); path(borders); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.beginPath(); path({ type: 'Sphere' }); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
 
   cityPx = CITIES.map(c => proj([c.lon, c.lat]));
   if (!S) return;
@@ -56,7 +64,7 @@ function draw(t) {
     const sel = ui.pair && ((ui.pair[0] === r.a && ui.pair[1] === r.b) || (ui.pair[0] === r.b && ui.pair[1] === r.a));
     ctx.beginPath(); path({ type: 'LineString', coordinates: [[A.lon, A.lat], [B.lon, B.lat]] });
     const good = r.last ? r.last.profit >= 0 : true;
-    ctx.strokeStyle = !ps.length ? 'rgba(160,170,180,.55)' : good ? 'rgba(90,220,140,.8)' : 'rgba(255,110,90,.85)';
+    ctx.strokeStyle = !ps.length ? 'rgba(90,100,130,.55)' : good ? '#13a463' : '#e8465f';
     ctx.lineWidth = sel ? 3.5 : 1 + Math.min(2, ps.length * 0.5);
     ctx.setLineDash(ps.length ? [] : [4, 4]); ctx.stroke(); ctx.setLineDash([]);
   }
@@ -64,7 +72,7 @@ function draw(t) {
   if (ui.pair && !findRoute(S, ui.pair[0], ui.pair[1])) {
     const A = CITIES[ui.pair[0]], B = CITIES[ui.pair[1]];
     ctx.beginPath(); path({ type: 'LineString', coordinates: [[A.lon, A.lat], [B.lon, B.lat]] });
-    ctx.strokeStyle = 'rgba(255,215,90,.9)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#ff4f7b'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
   }
   // planes
   for (const r of S.routes) {
@@ -80,23 +88,26 @@ function draw(t) {
       if (!q1 || !q3) continue;
       let ang = Math.atan2(q3[1] - q1[1], q3[0] - q1[0]); if (!fwd) ang += Math.PI;
       ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(ang);
-      ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 3;
-      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -3.5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 3.5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff4f1f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3;
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -3.5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 3.5); ctx.closePath(); ctx.stroke(); ctx.fill();
       ctx.restore();
     }
   }
   // cities
   const served = new Set(); S.routes.forEach(r => { if (routePlanes(S, r).length) { served.add(r.a); served.add(r.b); } });
-  ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+  ctx.font = '700 11px Nunito, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   CITIES.forEach((c, i) => {
     const p = cityPx[i]; if (!p) return;
-    const rad = 2.5 + Math.sqrt(c.pop) * 0.6;
+    const rad = 2.2 + Math.sqrt(c.pop) * 0.55 + (view.k > 3 ? 1.5 : 0);
     const isHub = i === S.hub, isSel = ui.sel === i || (ui.pair && ui.pair.includes(i)), isServed = served.has(i);
     ctx.beginPath(); ctx.arc(p[0], p[1], rad + (i === ui.hover ? 2 : 0), 0, 6.283);
-    ctx.fillStyle = isHub ? '#ffd24a' : isServed ? '#6ee7a0' : '#cfe3f5'; ctx.globalAlpha = isHub || isServed ? 1 : 0.75; ctx.fill(); ctx.globalAlpha = 1;
-    if (isSel || isHub) { ctx.beginPath(); ctx.arc(p[0], p[1], rad + 4, 0, 6.283); ctx.strokeStyle = isSel ? '#ffd24a' : 'rgba(255,210,74,.5)'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    if (view.k > 1.6 || c.pop > 12 || isServed || isHub || isSel || i === ui.hover) {
-      ctx.fillStyle = 'rgba(235,245,255,.9)'; ctx.fillText(view.k > 2.5 ? c.name : c.code, p[0] + rad + 4, p[1]);
+    ctx.fillStyle = isHub ? '#ffb400' : isServed ? '#13a463' : '#fff'; ctx.fill();
+    ctx.strokeStyle = '#1f2d4d'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (isSel || isHub) { ctx.beginPath(); ctx.arc(p[0], p[1], rad + 4.5, 0, 6.283); ctx.strokeStyle = isSel ? '#ff4f7b' : '#ffb400'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    if (view.k > 2.2 || c.pop >= 14 || isServed || isHub || isSel || i === ui.hover) {
+      const txt = view.k > 3.5 ? c.name : c.code;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(txt, p[0] + rad + 4, p[1]);
+      ctx.fillStyle = '#1f2d4d'; ctx.fillText(txt, p[0] + rad + 4, p[1]);
     }
   });
 }
@@ -183,7 +194,7 @@ function chart() {
   const w = 320, h = 90, xs = hs.map(p => p.day), ys = hs.map(p => p.nw);
   const x0 = xs[0], x1 = xs[xs.length - 1], y0 = Math.min(...ys), y1 = Math.max(...ys), yr = (y1 - y0) || 1;
   const pts = hs.map(p => `${((p.day - x0) / (x1 - x0 || 1) * w).toFixed(1)},${(h - 4 - (p.nw - y0) / yr * (h - 8)).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${w} ${h}" class="chart"><polyline points="${pts}" fill="none" stroke="#6ee7a0" stroke-width="2" stroke-linejoin="round"/></svg><div class="mut small"><span>${fmt(y0)}</span><span style="float:right">${fmt(y1)}</span> net worth over time</div>`;
+  return `<svg viewBox="0 0 ${w} ${h}" class="chart"><polyline points="${pts}" fill="none" stroke="#ff4f7b" stroke-width="2" stroke-linejoin="round"/></svg><div class="mut small"><span>${fmt(y0)}</span><span style="float:right">${fmt(y1)}</span> net worth over time</div>`;
 }
 function financeTab() {
   const L = S.last;

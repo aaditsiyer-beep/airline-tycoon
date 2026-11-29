@@ -1,6 +1,6 @@
 const fs = require('fs');
 const r = f => fs.readFileSync(f, 'utf8');
-const libs = { D3A: r('vendor/d3-array.min.js'), D3G: r('vendor/d3-geo.min.js'), TOPO: r('vendor/topojson-client.min.js'), LAND: r('vendor/land-110m.json') };
+const libs = { D3A: r('vendor/d3-array.min.js'), D3G: r('vendor/d3-geo.min.js'), TOPO: r('vendor/topojson-client.min.js'), LAND: r('vendor/countries-110m.json') };
 let h = r('src/template.html');
 const put = (k, v) => { h = h.split(`/*${k}*/`).join('\0'); h = h.replace('\0', () => v); };
 for (const k in libs) put(k, libs[k]);
