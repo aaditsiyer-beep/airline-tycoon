@@ -27,13 +27,13 @@ function fit() {
   const r = canvas.getBoundingClientRect();
   W = r.width; H = r.height;
   canvas.width = W * dpr; canvas.height = H * dpr;
-  proj.fitExtent([[8, 8], [W - 8, H - 8]], { type: 'Sphere' });
+  proj.clipExtent(null).scale(150).translate([W / 2, H / 2]).fitExtent([[8, 8], [W - 8, H - 8]], { type: 'Sphere' });
   baseScale = proj.scale(); baseT = proj.translate();
   applyView();
 }
-function applyView() { proj.scale(baseScale * view.k).translate([baseT[0] + view.x, baseT[1] + view.y]); }
+function applyView() { proj.scale(baseScale * view.k).translate([baseT[0] + view.x, baseT[1] + view.y]).clipExtent([[-30, -30], [W + 30, H + 30]]); }
 function zoomAt(f, mx, my) {
-  const k2 = Math.max(1, Math.min(14, view.k * f));
+  const k2 = Math.max(1, Math.min(150, view.k * f));
   const geo = proj.invert([mx, my]);
   view.k = k2; applyView();
   if (geo) { const p = proj(geo); view.x += mx - p[0]; view.y += my - p[1]; }
@@ -98,7 +98,7 @@ function draw(t) {
   ctx.font = '700 11px Nunito, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   CITIES.forEach((c, i) => {
     const p = cityPx[i]; if (!p) return;
-    const rad = 2.2 + Math.sqrt(c.pop) * 0.55 + (view.k > 3 ? 1.5 : 0);
+    const rad = 2.2 + Math.sqrt(c.pop) * 0.55 + Math.min(5, Math.log2(view.k) * 0.6);
     const isHub = i === S.hub, isSel = ui.sel === i || (ui.pair && ui.pair.includes(i)), isServed = served.has(i);
     ctx.beginPath(); ctx.arc(p[0], p[1], rad + (i === ui.hover ? 2 : 0), 0, 6.283);
     ctx.fillStyle = isHub ? '#ffb400' : isServed ? '#13a463' : '#fff'; ctx.fill();
@@ -106,6 +106,7 @@ function draw(t) {
     if (isSel || isHub) { ctx.beginPath(); ctx.arc(p[0], p[1], rad + 4.5, 0, 6.283); ctx.strokeStyle = isSel ? '#ff4f7b' : '#ffb400'; ctx.lineWidth = 2.5; ctx.stroke(); }
     if (view.k > 2.2 || c.pop >= 14 || isServed || isHub || isSel || i === ui.hover) {
       const txt = view.k > 3.5 ? c.name : c.code;
+      if (view.k > 12) ctx.font = '700 13px Nunito, system-ui, sans-serif';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(txt, p[0] + rad + 4, p[1]);
       ctx.fillStyle = '#1f2d4d'; ctx.fillText(txt, p[0] + rad + 4, p[1]);
     }
@@ -253,7 +254,7 @@ canvas.addEventListener('pointerup', e => {
   if (i < 0) { ui.sel = null; ui.pair = null; } else clickCity(i);
   ui.tab = 'net'; renderPanel();
 });
-canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomAt(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0025), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 function hit(mx, my) {
   let best = -1, bd = 14;
   cityPx.forEach((p, i) => { if (!p) return; const d = Math.hypot(p[0] - mx, p[1] - my); if (d < bd) { bd = d; best = i; } });
