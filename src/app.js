@@ -171,7 +171,7 @@ function cityPanel() {
 function networkTab() {
   let h = '';
   if (ui.pair) h += routePanel(); else if (ui.sel != null) h += cityPanel();
-  else h += `<div class="card"><p>Click a city, then a second city to plan a route. Scroll to zoom, drag to pan.</p></div>`;
+  else h += `<div class="card"><p>Click a city, then a second city to plan a route. Pinch or scroll to zoom, drag to pan.</p></div>`;
   h += `<h4>Your routes (${S.routes.length})</h4>`;
   if (!S.routes.length) h += '<p class="mut">No routes yet.</p>';
   h += S.routes.slice().sort((x, y) => (y.last ? y.last.profit : 0) - (x.last ? x.last.profit : 0)).map(r => {
@@ -235,9 +235,24 @@ function act(err) { if (err) toast(err, 'bad'); renderTop(); renderPanel(); }
 
 // ---------- input ----------
 let drag = null;
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; canvas.setPointerCapture(e.pointerId); });
+const ptrs = new Map();
+let pinch = null;
+const local = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; };
+canvas.addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, local(e)); canvas.setPointerCapture(e.pointerId);
+  if (ptrs.size === 2) { pinch = pinchState(); drag = null; $('#tip').style.display = 'none'; }
+  else if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
+});
 canvas.addEventListener('pointermove', e => {
-  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const [mx, my] = local(e);
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [mx, my]);
+  if (pinch && ptrs.size >= 2) {
+    const n = pinchState();
+    applyView(); zoomAt(n.d / pinch.d, n.cx, n.cy);
+    view.x += n.cx - pinch.cx; view.y += n.cy - pinch.cy;
+    pinch = n; return;
+  }
   if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
@@ -247,14 +262,33 @@ canvas.addEventListener('pointermove', e => {
   const tip = $('#tip');
   if (i >= 0) { tip.style.display = 'block'; tip.style.left = (mx + 14) + 'px'; tip.style.top = (my + 14) + 'px'; tip.textContent = `${CITIES[i].name} (${CITIES[i].code}) - ${CITIES[i].pop}M`; } else tip.style.display = 'none';
 });
-canvas.addEventListener('pointerup', e => {
-  const r = canvas.getBoundingClientRect(), moved = drag && drag.moved; drag = null;
-  if (moved || !S) return;
-  const i = hit(e.clientX - r.left, e.clientY - r.top);
+function endPtr(e, click) {
+  const wasPinch = !!pinch, d = drag;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (wasPinch) { drag = null; return; }
+  drag = null;
+  if (!click || !d || d.moved || !S) return;
+  const [mx, my] = local(e), i = hit(mx, my);
   if (i < 0) { ui.sel = null; ui.pair = null; } else clickCity(i);
   ui.tab = 'net'; renderPanel();
-});
-canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomAt(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0025), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+}
+canvas.addEventListener('pointerup', e => endPtr(e, true));
+canvas.addEventListener('pointercancel', e => endPtr(e, false));
+// Wheel: pinch on a trackpad arrives as ctrl+wheel (zoom), two-finger scroll has small deltas (pan), a mouse wheel zooms.
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [mx, my] = local(e);
+  const mouseWheel = e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 50 && e.deltaX === 0 && Number.isInteger(e.deltaY));
+  if (e.ctrlKey) zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.012), mx, my);
+  else if (mouseWheel) zoomAt(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0025), mx, my);
+  else { view.x -= e.deltaX; view.y -= e.deltaY; }
+}, { passive: false });
+// Safari trackpad pinch
+let gScale = 1;
+canvas.addEventListener('gesturestart', e => { e.preventDefault(); gScale = 1; });
+canvas.addEventListener('gesturechange', e => { e.preventDefault(); const [mx, my] = local(e); zoomAt(e.scale / gScale, mx, my); gScale = e.scale; });
+canvas.addEventListener('gestureend', e => e.preventDefault());
 function hit(mx, my) {
   let best = -1, bd = 14;
   cityPx.forEach((p, i) => { if (!p) return; const d = Math.hypot(p[0] - mx, p[1] - my); if (d < bd) { bd = d; best = i; } });
