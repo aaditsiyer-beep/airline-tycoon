@@ -33,7 +33,7 @@ function fit() {
 }
 function applyView() { proj.scale(baseScale * view.k).translate([baseT[0] + view.x, baseT[1] + view.y]).clipExtent([[-30, -30], [W + 30, H + 30]]); }
 function zoomAt(f, mx, my) {
-  const k2 = Math.max(1, Math.min(150, view.k * f));
+  const k2 = Math.max(1, Math.min(600, view.k * f));
   const geo = proj.invert([mx, my]);
   view.k = k2; applyView();
   if (geo) { const p = proj(geo); view.x += mx - p[0]; view.y += my - p[1]; }
