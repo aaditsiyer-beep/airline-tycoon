@@ -100,6 +100,7 @@ function draw(t) {
   // cities
   const served = new Set(); S.routes.forEach(r => { if (routePlanes(S, r).length) { served.add(r.a); served.add(r.b); } });
   ctx.font = '700 11px Nunito, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const labels = [];
   CITIES.forEach((c, i) => {
     const p = cityPx[i]; if (!p) return;
     const rad = (2 + Math.sqrt(c.pop) * 0.5) * Math.min(1, 0.55 + view.k * 0.25) + Math.max(0, Math.min(5, Math.log2(view.k) * 0.6));
@@ -109,12 +110,19 @@ function draw(t) {
     ctx.strokeStyle = '#1f2d4d'; ctx.lineWidth = 1.5; ctx.stroke();
     if (isSel || isHub) { ctx.beginPath(); ctx.arc(p[0], p[1], rad + 4.5, 0, 6.283); ctx.strokeStyle = isSel ? '#ff4f7b' : '#ffb400'; ctx.lineWidth = 2.5; ctx.stroke(); }
     if (view.k > 2.2 || c.pop >= 14 || isServed || isHub || isSel || i === ui.hover) {
-      const txt = view.k > 3.5 ? c.name : c.code;
-      if (view.k > 12) ctx.font = '700 13px Nunito, system-ui, sans-serif';
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(txt, p[0] + rad + 4, p[1]);
-      ctx.fillStyle = '#1f2d4d'; ctx.fillText(txt, p[0] + rad + 4, p[1]);
+      const pri = (isHub || isSel || i === ui.hover ? 3e3 : 0) + (isServed ? 2e3 : 0) + c.pop;
+      labels.push({ txt: view.k > 3.5 ? c.name : c.code, x: p[0] + rad + 4, y: p[1], pri, force: isHub || isSel || i === ui.hover });
     }
   });
+  labels.sort((x, y) => y.pri - x.pri);
+  const placed = [];
+  for (const l of labels) {
+    const w = ctx.measureText(l.txt).width, box = [l.x - 2, l.y - 7, l.x + w + 2, l.y + 7];
+    if (!l.force && (box[2] < 0 || box[0] > W || box[3] < 0 || box[1] > H || placed.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]))) continue;
+    placed.push(box);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(l.txt, l.x, l.y);
+    ctx.fillStyle = '#1f2d4d'; ctx.fillText(l.txt, l.x, l.y);
+  }
 }
 
 // ---------- panels ----------

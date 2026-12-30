@@ -1,6 +1,6 @@
 # Airline Tycoon
 
-Run an airline on the real world map. Pick a home hub, buy aircraft, open routes between 484 real cities, set fares, and grow to $1 billion net worth before you run out of cash.
+Run an airline on the real world map. Pick a home hub, buy aircraft, open routes between 1,000+ real airports, set fares, and grow to $1 billion net worth before you run out of cash.
 
 Play: open `index.html` in a browser. It is a single self-contained file and works offline.
 
