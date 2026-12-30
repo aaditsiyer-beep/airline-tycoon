@@ -29,7 +29,7 @@ main{flex:1;display:flex;min-height:0}
 #toasts{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:7px;max-width:min(380px,70%);pointer-events:none}
 .toast{background:#fff;border:2px solid var(--acc);padding:7px 13px;border-radius:14px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.15)}
 .toast.good{border-color:var(--good)}.toast.bad{border-color:var(--bad)}
-aside{width:380px;max-width:46%;background:var(--panel);display:flex;flex-direction:column;min-height:0;box-shadow:-4px 0 14px rgba(31,45,77,.1)}
+aside[hidden]{display:none}aside{width:380px;max-width:46%;background:var(--panel);display:flex;flex-direction:column;min-height:0;box-shadow:-4px 0 14px rgba(31,45,77,.1)}
 #tabs{display:flex;gap:6px;padding:10px 12px 0}
 .tab{flex:1;padding:8px 0;background:var(--card);border:2px solid var(--line);border-radius:12px;color:var(--mut);font:600 15px var(--hd);cursor:pointer}
 .tab.on{background:var(--sky);border-color:var(--sky);color:#fff}
@@ -77,7 +77,7 @@ input[type=range]{accent-color:var(--acc2)}
   </header>
   <main>
     <div id="mapwrap"><canvas id="map"></canvas><div id="tip"></div><div id="toasts"></div>
-      <div id="zoom"><button class="btn sm" id="zin">+</button><button class="btn sm" id="zout">&minus;</button><button class="btn sm" id="zreset">Reset</button></div></div>
+      <div id="zoom"><button class="btn sm" id="zin">+</button><button class="btn sm" id="zout">&minus;</button><button class="btn sm" id="zreset">Reset</button><button class="btn sm" id="ptoggle">Hide panel</button></div></div>
     <aside><div id="tabs"><button class="tab on" data-tab="net">Network</button><button class="tab" data-tab="fleet">Fleet</button><button class="tab" data-tab="fin">Finance</button></div><div id="panel"></div></aside>
   </main>
 </div>

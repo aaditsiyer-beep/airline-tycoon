@@ -18,7 +18,7 @@ const countryFill = (() => {
   return col.map(c => PASTELS[c]);
 })();
 let W = 0, H = 0, dpr = 1, baseScale = 1, baseT = [0, 0];
-const view = { k: 1, x: 0, y: 0 };
+const view = { k: 1, x: 0, y: 0, min: 1 };
 let cityPx = [];
 const interps = new Map();
 
@@ -27,17 +27,21 @@ function fit() {
   const r = canvas.getBoundingClientRect();
   W = r.width; H = r.height;
   canvas.width = W * dpr; canvas.height = H * dpr;
-  proj.clipExtent(null).scale(150).translate([W / 2, H / 2]).fitExtent([[8, 8], [W - 8, H - 8]], { type: 'Sphere' });
-  baseScale = proj.scale(); baseT = proj.translate();
+  // Fit the world to the window height (cropping the sides) so the map is as large as possible; k < 1 shows the whole world.
+  proj.clipExtent(null).scale(150).translate([W / 2, H / 2]).fitExtent([[4, 4], [W - 4, H - 4]], { type: 'Sphere' });
+  const contain = proj.scale(), ty = proj.translate()[1];
+  const bh = d3.geoPath(proj).bounds({ type: 'Sphere' }), hh = bh[1][1] - bh[0][1];
+  baseScale = Math.min(contain * 2.4, contain * (H - 8) / hh);
+  view.min = contain / baseScale;
+  baseT = [W / 2, ty];
   applyView();
 }
 function applyView() { proj.scale(baseScale * view.k).translate([baseT[0] + view.x, baseT[1] + view.y]).clipExtent([[-30, -30], [W + 30, H + 30]]); }
 function zoomAt(f, mx, my) {
-  const k2 = Math.max(1, Math.min(600, view.k * f));
+  const k2 = Math.max(view.min || 1, Math.min(600, view.k * f));
   const geo = proj.invert([mx, my]);
   view.k = k2; applyView();
   if (geo) { const p = proj(geo); view.x += mx - p[0]; view.y += my - p[1]; }
-  if (view.k === 1) { view.x = 0; view.y = 0; }
   applyView();
 }
 
@@ -98,7 +102,7 @@ function draw(t) {
   ctx.font = '700 11px Nunito, system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   CITIES.forEach((c, i) => {
     const p = cityPx[i]; if (!p) return;
-    const rad = 2.2 + Math.sqrt(c.pop) * 0.55 + Math.min(5, Math.log2(view.k) * 0.6);
+    const rad = (2 + Math.sqrt(c.pop) * 0.5) * Math.min(1, 0.55 + view.k * 0.25) + Math.max(0, Math.min(5, Math.log2(view.k) * 0.6));
     const isHub = i === S.hub, isSel = ui.sel === i || (ui.pair && ui.pair.includes(i)), isServed = served.has(i);
     ctx.beginPath(); ctx.arc(p[0], p[1], rad + (i === ui.hover ? 2 : 0), 0, 6.283);
     ctx.fillStyle = isHub ? '#ffb400' : isServed ? '#13a463' : '#fff'; ctx.fill();
@@ -302,6 +306,7 @@ function clickCity(i) {
 $('#zin').onclick = () => zoomAt(1.5, W / 2, H / 2);
 $('#zout').onclick = () => zoomAt(1 / 1.5, W / 2, H / 2);
 $('#zreset').onclick = () => { view.k = 1; view.x = 0; view.y = 0; };
+$('#ptoggle').onclick = () => { const a = document.querySelector('aside'); a.hidden = !a.hidden; $('#ptoggle').textContent = a.hidden ? 'Show panel' : 'Hide panel'; fit(); };
 document.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { speed = +b.dataset.speed; renderTop(); });
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { ui.tab = t.dataset.tab; renderPanel(); });
 window.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); speed = speed ? 0 : 1; renderTop(); } });
